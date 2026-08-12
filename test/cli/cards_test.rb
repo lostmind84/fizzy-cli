@@ -81,6 +81,80 @@ class CLICardsTest < Minitest::Test
     assert_match(%r{Steps\s+1/2}, out)
   end
 
+  # Some Fizzy deployments return tags as plain strings rather than objects.
+  # String#[] does a substring lookup, so t["title"] silently yields nil and
+  # the tag line renders as ", , ".
+  def test_cards_get_renders_tags_returned_as_strings
+    card = {
+      "number" => 42, "title" => "Fix login bug",
+      "board" => { "name" => "Sprint" },
+      "status" => "open",
+      "tags" => %w[bug quick-win]
+    }
+
+    stub_request(:get, "#{BASE}/test-team/cards/42")
+      .to_return(
+        status: 200,
+        body: card.to_json,
+        headers: { "Content-Type" => "application/json" }
+      )
+
+    out, = capture_io do
+      Fizzy::Auth.stub(:resolve, ACCOUNT) do
+        Fizzy::CLI::Cards.new([], {}, {}).invoke(:get, ["42"])
+      end
+    end
+
+    assert_match(/Tags\s+bug, quick-win/, out)
+  end
+
+  def test_cards_get_shows_description
+    card = {
+      "number" => 42, "title" => "Fix login bug",
+      "board" => { "name" => "Sprint" },
+      "status" => "open",
+      "description" => "<p>The login form rejects valid credentials.</p>"
+    }
+
+    stub_request(:get, "#{BASE}/test-team/cards/42")
+      .to_return(
+        status: 200,
+        body: card.to_json,
+        headers: { "Content-Type" => "application/json" }
+      )
+
+    out, = capture_io do
+      Fizzy::Auth.stub(:resolve, ACCOUNT) do
+        Fizzy::CLI::Cards.new([], {}, {}).invoke(:get, ["42"])
+      end
+    end
+
+    assert_match(/The login form rejects valid credentials\./, out)
+  end
+
+  def test_cards_get_omits_description_line_when_absent
+    card = {
+      "number" => 42, "title" => "Fix login bug",
+      "board" => { "name" => "Sprint" },
+      "status" => "open"
+    }
+
+    stub_request(:get, "#{BASE}/test-team/cards/42")
+      .to_return(
+        status: 200,
+        body: card.to_json,
+        headers: { "Content-Type" => "application/json" }
+      )
+
+    out, = capture_io do
+      Fizzy::Auth.stub(:resolve, ACCOUNT) do
+        Fizzy::CLI::Cards.new([], {}, {}).invoke(:get, ["42"])
+      end
+    end
+
+    refute_match(/Description/, out)
+  end
+
   def test_cards_create_posts_correct_body
     stub_request(:post, "#{BASE}/test-team/boards/b1/cards")
       .with { |req| JSON.parse(req.body) == { "title" => "New card" } }

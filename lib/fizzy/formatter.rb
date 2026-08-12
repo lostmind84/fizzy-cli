@@ -34,6 +34,21 @@ module Fizzy
       str.length > max ? "#{str[0...(max - 1)]}…" : str
     end
 
+    # Card bodies are HTML. Strip the markup so a terminal shows the text
+    # rather than the tags, keeping block boundaries as newlines.
+    def self.plain_text(html)
+      return "" if html.nil? || html.empty?
+
+      html
+        .gsub(%r{</(p|div|h[1-6]|li|ul|ol|tr)>}i, "\n")
+        .gsub(%r{<br\s*/?>}i, "\n")
+        .gsub(/<[^>]+>/, "")
+        .then { |s| CGI.unescapeHTML(s) }
+        .gsub(/[ \t]+/, " ")
+        .gsub(/\n{3,}/, "\n\n")
+        .strip
+    end
+
     def self.display_width(str)
       str = str.to_s
       str.each_char.sum { |c| wide_char?(c) ? 2 : 1 }

@@ -35,19 +35,23 @@ module Fizzy
       def get(number)
         resp = client.get("cards/#{number}")
         c = resp.body
-        output_detail(c, pairs: [
-                        ["Number", "##{c["number"]}"],
-                        ["Title", c["title"]],
-                        ["Board", c.dig("board", "name")],
-                        ["Column", c.dig("column", "name")],
-                        ["Status", c["status"]],
-                        ["Creator", c.dig("creator", "name")],
-                        ["Assignees", format_assignees(c["assignees"])],
-                        ["Tags", format_tags(c["tags"])],
-                        ["Steps", format_steps(c["steps"])],
-                        ["Created", c["created_at"]],
-                        ["URL", c["url"]]
-                      ])
+        pairs = [
+          ["Number", "##{c["number"]}"],
+          ["Title", c["title"]],
+          ["Board", c.dig("board", "name")],
+          ["Column", c.dig("column", "name")],
+          ["Status", c["status"]],
+          ["Creator", c.dig("creator", "name")],
+          ["Assignees", format_assignees(c["assignees"])],
+          ["Tags", format_tags(c["tags"])],
+          ["Steps", format_steps(c["steps"])],
+          ["Created", c["created_at"]],
+          ["URL", c["url"]]
+        ]
+        body = Formatter.plain_text(c["description"])
+        pairs << ["Description", body] unless body.empty?
+
+        output_detail(c, pairs: pairs)
       end
 
       desc "create TITLE", "Create a card"
@@ -170,10 +174,13 @@ module Fizzy
         assignees.map { |a| a["name"] }.join(", ")
       end
 
+      # Tags come back either as objects or as plain strings depending on the
+      # deployment. String#[] is a substring lookup, so t["title"] on a string
+      # yields nil rather than raising — hence a silent ", , " instead of names.
       def format_tags(tags)
         return "" unless tags&.any?
 
-        tags.map { |t| t["title"] || t["name"] }.join(", ")
+        tags.map { |t| t.is_a?(String) ? t : (t["title"] || t["name"]) }.compact.join(", ")
       end
 
       def format_steps(steps)

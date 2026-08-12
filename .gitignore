@@ -10,3 +10,6 @@ doc/
 .ruby-lsp/
 /Gemfile.lock
 
+vendor/bundle/
+*.gem
+.bundle/
